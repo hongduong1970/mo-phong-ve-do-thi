@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vẽ đồ thị hàm số bậc nhất, bậc hai, bậc ba</title>
+<meta name="claude:search" content="Ứng dụng mô phỏng vẽ đồ thị hàm số bậc nhất, bậc hai, bậc ba và xuất ảnh, trên giấy kẻ ô. Người dùng thay đổi các hệ số, xem từng điểm được chấm rồi nối thành đường, kèm đỉnh, nghiệm, sự biến thiên và bảng giá trị.">
+<style>
+:root{color-scheme:light;--bg:#eef3f8;--paper:#fff;--ink:#14243b;--grid:#d5e3f1;--accent:#c22f4e;--line:#b7c9dc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1b2b;--paper:#15263b;--ink:#e6eef8;--grid:#294260;--accent:#ff8096;--line:#3b5878}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1b2b;--paper:#15263b;--ink:#e6eef8;--grid:#294260;--accent:#ff8096;--line:#3b5878}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Times New Roman",serif}
+main{max-width:1060px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+h1{grid-column:1/-1;margin:0;font-size:1.6rem}
+canvas{width:100%;aspect-ratio:1;background:var(--paper);border:1px solid var(--line);touch-action:none;cursor:grab}
+button,input{font:inherit;color:inherit}
+button{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.he{display:grid;grid-template-columns:1.5em 1fr 5em;gap:8px;align-items:center;margin:8px 0}
+.he input[type=number]{width:100%;background:var(--paper);border:1px solid var(--line);padding:4px}
+input[type=range]{accent-color:var(--accent);width:100%}
+#ct{font-size:1.5rem;color:var(--accent);font-weight:bold;margin:12px 0}
+table{border-collapse:collapse}
+td,th{border:1px solid var(--line);padding:3px 10px;text-align:center}
+.cuon{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Đồ thị hàm số bậc nhất, bậc hai, bậc ba</h1>
+<div>
+<canvas id="cv" aria-label="Mặt phẳng tọa độ"></canvas>
+<div class="row">
+<button id="ve">Vẽ từng bước</button>
+<button id="to">Phóng to</button>
+<button id="nho">Thu nhỏ</button>
+<button id="goc">Về gốc tọa độ</button>
+<button id="xuat" hidden>Xuất hình ảnh</button>
+</div>
+<div id="toado">Kéo để di chuyển, chạm vào hình để xem tọa độ.</div>
+</div>
+<div>
+<div class="row">
+<button id="b1" aria-pressed="false">Bậc nhất</button>
+<button id="b2" aria-pressed="true">Bậc hai</button>
+<button id="b3" aria-pressed="false">Bậc ba</button>
+</div>
+<div id="hs"></div>
+<div id="ct"></div>
+<div id="tt"></div>
+<h3>Bảng giá trị</h3>
+<div class="cuon"><table id="bang"></table></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),g=cv.getContext('2d');
+let bac=2,k={a:1,b:-2,c:-3},don=40,ox=0,oy=0,tien=1,raf=0;
+const f=x=>bac==1?k.a*x+k.b:bac==2?k.a*x*x+k.b*x+k.c:((k.a*x+k.b)*x+k.c)*x+k.d;
+const so=v=>String(Math.round(v*100)/100||0).replace('.',',').replace('-','−');
+const gan=v=>Math.abs(v*100-Math.round(v*100))<1e-7?'= ':'≈ ';
+const bang=v=>gan(v)+so(v);
+
+function hang(h,mu){ // một số hạng của công thức
+  const v=k[h];if(!v)return '';
+  const t=mu&&Math.abs(v)==1?'':so(Math.abs(v));
+  return (v<0?' − ':' + ')+t+mu;
+}
+function congThuc(){
+  const s=bac==3?hang('a','x³')+hang('b','x²')+hang('c','x')+hang('d',''):bac==1?hang('a','x')+hang('b',''):hang('a','x²')+hang('b','x')+hang('c','');
+  return 'y = '+(s?s.replace(/^ \+ /,'').replace(/^ − /,'−'):'0');
+}
+// Bậc ba: hoành độ tâm đối xứng và khoảng cách từ tâm đến cực trị
+function baBa(){
+  const {a,b,c}=k,q=b*b-3*a*c,coCT=!!a&&q>1e-9;
+  return {m:a?-b/(3*a):0,h:coCT?Math.sqrt(q)/(3*Math.abs(a)):1,coCT};
+}
+function nghiemBa(){
+  const {a,b,c,d}=k,{m,h,coCT}=baBa(),R=2+Math.max(Math.abs(b),Math.abs(c),Math.abs(d))/Math.abs(a);
+  const moc=coCT?[-R,m-h,m+h,R]:[-R,R],kq=moc.filter(x=>Math.abs(f(x))<1e-9);
+  for(let i=1;i<moc.length;i++){
+    let u=moc[i-1],v=moc[i];
+    if(Math.abs(f(u))<1e-9||Math.abs(f(v))<1e-9||f(u)*f(v)>0)continue;
+    for(let j=0;j<80;j++){const t=(u+v)/2;f(u)*f(t)<=0?v=t:u=t}
+    kq.push(u);
+  }
+  return kq.sort((p,q)=>p-q);
+}
+function diemBang(){
+  if(bac==3){const {m,h}=baBa();return [-2,-1,0,1,2].map(i=>m+i*h)}
+  const m=bac==2&&k.a?-k.b/(2*k.a):0;
+  // Bậc nhất: giao với Oy và Ox; nếu b = 0 thì lấy O và điểm có x = 1
+  return (bac==1?[0,k.a&&k.b?-k.b/k.a:1]:[-2,-1,0,1,2].map(i=>m+i));
+}
+function thongTin(){
+  const {a,b,c}=k,d=[];
+  if(!a){d.push('Vì a = 0 nên đây không phải hàm số bậc '+(['','nhất','hai','ba'][bac])+'. Hãy chọn a khác 0.')}
+  else if(bac==1){
+    d.push('Đồ thị là đường thẳng, hệ số góc a = '+so(a),
+      'Hàm số '+(a>0?'đồng biến':'nghịch biến')+' trên ℝ',
+      'Cắt Oy tại (0; '+so(b)+')',
+      'Cắt Ox tại (x; 0) với x '+bang(-b/a));
+  }else if(bac==3){
+    const {m,h,coCT}=baBa(),tang=a>0?'đồng biến':'nghịch biến',giam=a>0?'nghịch biến':'đồng biến';
+    const diem=x=>'('+so(x)+'; '+so(f(x))+')';
+    d.push('Tâm đối xứng I'+diem(m));
+    if(coCT)d.push(tang[0].toUpperCase()+tang.slice(1)+' trên (−∞; '+so(m-h)+') và ('+so(m+h)+'; +∞)',
+      giam[0].toUpperCase()+giam.slice(1)+' trên ('+so(m-h)+'; '+so(m+h)+')',
+      'Điểm cực đại '+diem(a>0?m-h:m+h),'Điểm cực tiểu '+diem(a>0?m+h:m-h));
+    else d.push('Hàm số '+tang+' trên ℝ, không có cực trị');
+    d.push('Cắt Oy tại (0; '+so(k.d)+')','Cắt Ox tại x '+nghiemBa().map(bang).join('; x '));
+  }else{
+    const D=b*b-4*a*c,x=-b/(2*a),y=f(x);
+    d.push('Parabol có bề lõm quay '+(a>0?'lên trên':'xuống dưới'),
+      'Đỉnh I('+so(x)+'; '+so(y)+')',
+      'Trục đối xứng: x '+bang(x),
+      (a>0?'Nghịch biến':'Đồng biến')+' trên (−∞; '+so(x)+'), '+(a>0?'đồng biến':'nghịch biến')+' trên ('+so(x)+'; +∞)',
+      'Δ '+bang(D),
+      'Cắt Oy tại (0; '+so(c)+')');
+    if(D<-1e-9)d.push('Không cắt trục Ox');
+    else if(D<1e-9)d.push('Tiếp xúc Ox tại x '+bang(x));
+    else{
+      const r=[(-b-Math.sqrt(D))/(2*a),(-b+Math.sqrt(D))/(2*a)].sort((p,q)=>p-q);
+      d.push('Cắt Ox tại x₁ '+bang(r[0])+' và x₂ '+bang(r[1]));
+    }
+  }
+  $('ct').textContent=congThuc();
+  $('tt').innerHTML=d.map(s=>'<div>'+s+'</div>').join('');
+  const xs=diemBang();
+  $('bang').innerHTML='<tr><th>x</th>'+xs.map(x=>'<td>'+so(x)+'</td>').join('')+'</tr><tr><th>y</th>'+xs.map(x=>'<td>'+so(f(x))+'</td>').join('')+'</tr>';
+}
+function ve(){
+  const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;
+  if(cv.width!=Math.round(W*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
+  g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+  const s=getComputedStyle(document.documentElement),mau=n=>s.getPropertyValue(n);
+  const X=x=>W/2+ox+x*don,Y=y=>H/2+oy-y*don;
+  const doan=(p,q,u,v)=>{g.beginPath();g.moveTo(p,q);g.lineTo(u,v);g.stroke()};
+  const buoc=[1,2,5,10,20,50].find(n=>n*don>=28)||50;
+  g.font='13px Times New Roman';g.fillStyle=mau('--ink');g.lineWidth=1;
+  const x0=(-W/2-ox)/don,x1=(W/2-ox)/don;
+  g.strokeStyle=mau('--grid');
+  for(let x=Math.ceil(x0/buoc)*buoc;x<=x1;x+=buoc){doan(X(x),0,X(x),H);if(x)g.fillText(so(x),X(x)-5,Y(0)+15)}
+  for(let y=Math.ceil((oy-H/2)/don/buoc)*buoc;y<=(oy+H/2)/don;y+=buoc){doan(0,Y(y),W,Y(y));if(y)g.fillText(so(y),X(0)+5,Y(y)+4)}
+  g.strokeStyle=mau('--ink');g.lineWidth=1.5;
+  doan(0,Y(0),W,Y(0));doan(X(0),0,X(0),H);
+  doan(W,Y(0),W-9,Y(0)-5);doan(W,Y(0),W-9,Y(0)+5);doan(X(0),0,X(0)-5,9);doan(X(0),0,X(0)+5,9);
+  g.fillText('x',W-14,Y(0)-9);g.fillText('y',X(0)+10,13);g.fillText('O',X(0)-13,Y(0)+15);
+  g.strokeStyle=g.fillStyle=mau('--accent');g.lineWidth=2.5;
+  // Nửa đầu: chấm điểm; nửa sau: nối đường
+  const xs=diemBang(),doiXung=bac>1&&k.a;
+  // Bậc hai, bậc ba: đỉnh hoặc tâm trước, rồi từng cặp điểm đối xứng
+  const nhom=doiXung?[[xs[2]],[xs[1],xs[3]],[xs[0],xs[4]]]:xs.map(x=>[x]);
+  const n=Math.floor(Math.min(1,tien*2)*nhom.length);
+  if(doiXung){
+    g.save();g.setLineDash([6,5]);g.lineWidth=1.5;
+    if(bac==2)doan(X(xs[2]),0,X(xs[2]),H);
+    nhom.slice(1,n).forEach(([u,v])=>doan(X(u),Y(f(u)),X(v),Y(f(v))));
+    g.restore();
+  }
+  nhom.slice(0,n).forEach(cap=>cap.forEach(x=>{
+    g.beginPath();g.arc(X(x),Y(f(x)),4,0,7);g.fill();
+    const trai=doiXung&&x<xs[2],nhan='('+so(x)+'; '+so(f(x))+')';
+    g.fillText(nhan,X(x)+(trai?-8-g.measureText(nhan).width:8),Y(f(x))-6);
+  }));
+  const p=Math.max(0,tien*2-1);
+  if(p&&doiXung){
+    // Nối từ đỉnh ra đều hai nhánh
+    const m=xs[2],L=Math.max(X(m),W-X(m))*p;
+    [-1,1].forEach(huong=>{
+      g.beginPath();g.moveTo(X(m),Y(f(m)));
+      for(let i=1;i<=L;i++){const x=m+huong*i/don;g.lineTo(X(x),Y(f(x)))}
+      g.stroke();
+    });
+  }else if(p){
+    g.beginPath();
+    for(let i=0;i<=W*p;i++){const x=x0+i/don;i?g.lineTo(i,Y(f(x))):g.moveTo(i,Y(f(x)))}
+    g.stroke();
+  }
+  if(tien>=1)ghiTen(W,H,X,Y);
+}
+// Ghi tên hàm số uốn theo đường đồ thị, đọc từ trái sang phải
+function ghiTen(W,H,X,Y){
+  const ten=congThuc(),le=22;
+  g.save();g.font='italic bold 18px Times New Roman';
+  const dai=g.measureText(ten).width;
+  // Chia phần đồ thị nhìn thấy thành các đoạn, chọn đoạn đủ dài ở bên phải nhất
+  let doan=[],chon=null;
+  const ket=()=>{if(doan.length&&doan[doan.length-1].s>=dai+30)chon=doan;doan=[]};
+  for(let i=0;i<=W*4;i++){
+    const x=(i/4-W/2-ox)/don,px=X(x),py=Y(f(x));
+    if(px<le||px>W-le||py<le||py>H-le){ket();continue}
+    const t=doan[doan.length-1];
+    doan.push({x:px,y:py,s:t?t.s+Math.hypot(px-t.x,py-t.y):0});
+  }
+  ket();
+  if(chon){
+    let s=chon[chon.length-1].s-dai-15,j=1;
+    for(const chu of ten){
+      const w=g.measureText(chu).width,giua=s+w/2;
+      while(j<chon.length-1&&chon[j].s<giua)j++;
+      const p=chon[j],q=chon[Math.max(0,j-4)],r=chon[Math.min(chon.length-1,j+4)];
+      g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(r.y-q.y,r.x-q.x));
+      g.fillText(chu,-w/2,-7);g.restore();
+      s+=w;
+    }
+  }
+  g.restore();
+}
+function capNhat(){cancelAnimationFrame(raf);tien=1;thongTin();ve()}
+function taoHeSo(){
+  const ds=['a','b','c','d'].slice(0,bac+1);
+  $('hs').innerHTML=ds.map(h=>`<div class="he"><b>${h}</b><input type="range" id="r${h}" min="-10" max="10" step="0.5" value="${k[h]}" aria-label="Hệ số ${h}"><input type="number" id="n${h}" step="0.5" value="${k[h]}" aria-label="Nhập ${h}"></div>`).join('');
+  ds.forEach(h=>['r','n'].forEach(t=>$(t+h).oninput=e=>{
+    const v=parseFloat(e.target.value);if(!isFinite(v))return;
+    k[h]=v;$((t=='r'?'n':'r')+h).value=v;capNhat();
+  }));
+}
+function chon(n){
+  bac=n;k=n==1?{a:2,b:-3}:n==2?{a:1,b:-2,c:-3}:{a:1,b:0,c:-3,d:1};
+  $('b1').setAttribute('aria-pressed',n==1);$('b2').setAttribute('aria-pressed',n==2);$('b3').setAttribute('aria-pressed',n==3);
+  taoHeSo();capNhat();
+}
+$('b1').onclick=()=>chon(1);$('b2').onclick=()=>chon(2);$('b3').onclick=()=>chon(3);
+let tai=null;
+window.claude?.use('downloads').then(d=>{tai=d;$('xuat').hidden=!d});
+$('xuat').onclick=()=>{
+  capNhat();
+  const c=document.createElement('canvas'),t=c.getContext('2d'),s=getComputedStyle(document.documentElement);
+  const le=Math.round(cv.width*.08);c.width=cv.width;c.height=cv.height+le;
+  t.fillStyle=s.getPropertyValue('--paper');t.fillRect(0,0,c.width,c.height);
+  t.drawImage(cv,0,le);
+  t.fillStyle=s.getPropertyValue('--accent');t.font='bold '+Math.round(le*.5)+'px Times New Roman';t.textAlign='center';
+  t.fillText(congThuc(),c.width/2,le*.68);
+  c.toBlob(async b=>{
+    try{await tai.save({filename:'do-thi-bac-'+bac+'.png',data:b})}
+    catch(e){$('toado').textContent='Chưa lưu được ảnh. Hãy bấm Xuất hình ảnh để thử lại.'}
+  });
+};
+$('ve').onclick=()=>{
+  cancelAnimationFrame(raf);let t0;
+  const chay=t=>{t0??=t;tien=Math.min(1,(t-t0)/6000);ve();if(tien<1)raf=requestAnimationFrame(chay)};
+  raf=requestAnimationFrame(chay);
+};
+const zoom=h=>{const m=Math.min(160,Math.max(8,don*h));ox*=m/don;oy*=m/don;don=m;ve()};
+$('to').onclick=()=>zoom(1.25);$('nho').onclick=()=>zoom(.8);
+$('goc').onclick=()=>{ox=oy=0;don=40;ve()};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.1:.9)},{passive:false});
+let keo=null;
+cv.onpointerdown=e=>{keo=[e.clientX-ox,e.clientY-oy];cv.setPointerCapture(e.pointerId);xem(e)};
+cv.onpointerup=cv.onpointercancel=()=>keo=null;
+cv.onpointermove=e=>{if(keo){ox=e.clientX-keo[0];oy=e.clientY-keo[1];ve()}xem(e)};
+function xem(e){
+  const b=cv.getBoundingClientRect(),x=(e.clientX-b.left-b.width/2-ox)/don;
+  $('toado').textContent='Điểm trên đồ thị: x ≈ '+so(x)+'; y ≈ '+so(f(x));
+}
+addEventListener('resize',ve);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',ve);
+new MutationObserver(ve).observe(document.documentElement,{attributes:true});
+chon(2);
+</script>
+</body>
+</html>
