@@ -238,11 +238,9 @@ else{ // Tệp tải về máy: lưu ảnh bằng liên kết tải xuống củ
 $('xuat').onclick=()=>{
   capNhat();
   const c=document.createElement('canvas'),t=c.getContext('2d'),s=getComputedStyle(document.documentElement);
-  const le=Math.round(cv.width*.08);c.width=cv.width;c.height=cv.height+le;
+  c.width=cv.width;c.height=cv.height;
   t.fillStyle=s.getPropertyValue('--paper');t.fillRect(0,0,c.width,c.height);
-  t.drawImage(cv,0,le);
-  t.fillStyle=s.getPropertyValue('--accent');t.font='bold '+Math.round(le*.5)+'px Times New Roman';t.textAlign='center';
-  t.fillText(congThuc(),c.width/2,le*.68);
+  t.drawImage(cv,0,0);
   c.toBlob(async b=>{
     try{await tai.save({filename:'do-thi-bac-'+bac+'.png',data:b})}
     catch(e){$('toado').textContent='Chưa lưu được ảnh. Hãy bấm Xuất hình ảnh để thử lại.'}
