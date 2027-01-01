@@ -226,7 +226,15 @@ function chon(n){
 }
 $('b1').onclick=()=>chon(1);$('b2').onclick=()=>chon(2);$('b3').onclick=()=>chon(3);
 let tai=null;
-window.claude?.use('downloads').then(d=>{tai=d;$('xuat').hidden=!d});
+if(window.claude?.use)window.claude.use('downloads').then(d=>{tai=d;$('xuat').hidden=!d});
+else{ // Tệp tải về máy: lưu ảnh bằng liên kết tải xuống của trình duyệt
+  tai={save:({filename,data})=>{
+    const l=document.createElement('a');l.href=URL.createObjectURL(data);l.download=filename;
+    document.body.appendChild(l);l.click();l.remove();
+    setTimeout(()=>URL.revokeObjectURL(l.href),1000);
+  }};
+  $('xuat').hidden=false;
+}
 $('xuat').onclick=()=>{
   capNhat();
   const c=document.createElement('canvas'),t=c.getContext('2d'),s=getComputedStyle(document.documentElement);
